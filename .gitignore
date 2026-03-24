@@ -1,3 +1,6 @@
 *.exe
 *.apk
-.idea
+*.aab
+.idea/
+.vscode/
+gen_icon.go

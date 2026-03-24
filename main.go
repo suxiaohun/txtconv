@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"path/filepath"
+	"strings"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/app"
@@ -24,20 +26,24 @@ func main() {
 
 	var utf8Data []byte
 	var detectedCharset string
+	var sourceFileName string
 
-	fileLabel := widget.NewLabel("No file loaded")
+	fileLabel := widget.NewLabel("尚未选择文件")
 	fileLabel.Wrapping = fyne.TextWrapWord
 
-	encodingLabel := widget.NewLabel("Detected encoding: -")
+	encodingLabel := widget.NewLabel("检测到的编码: -")
 	encodingLabel.TextStyle = fyne.TextStyle{Bold: true}
 
 	previewLabel := widget.NewLabel("")
 	previewLabel.Wrapping = fyne.TextWrapWord
 
-	saveBtn := widget.NewButton("Save as UTF-8...", nil)
+	saveBtn := widget.NewButton("保存为 UTF-8...", nil)
+	saveBtn.Importance = widget.SuccessImportance
 	saveBtn.Disable()
 
-	openBtn := widget.NewButton("Open TXT File...", func() {
+	openBtn := widget.NewButton("选择文件...", nil)
+	openBtn.Importance = widget.HighImportance
+	openBtn.OnTapped = func() {
 		fd := dialog.NewFileOpen(func(reader fyne.URIReadCloser, err error) {
 			if err != nil {
 				dialog.ShowError(err, w)
@@ -54,30 +60,30 @@ func main() {
 				return
 			}
 
-			fileName := reader.URI().Name()
-			fileLabel.SetText(fmt.Sprintf("File: %s (%d bytes)", fileName, len(data)))
+			sourceFileName = reader.URI().Name()
+			fileLabel.SetText(fmt.Sprintf("文件: %s (%d 字节)", sourceFileName, len(data)))
 
 			detector := chardet.NewTextDetector()
 			result, err := detector.DetectBest(data)
 			if err != nil {
-				encodingLabel.SetText("Detected encoding: unknown")
-				dialog.ShowError(fmt.Errorf("encoding detection failed: %w", err), w)
+				encodingLabel.SetText("检测到的编码: 未知")
+				dialog.ShowError(fmt.Errorf("编码检测失败: %w", err), w)
 				return
 			}
 
 			detectedCharset = result.Charset
-			encodingLabel.SetText(fmt.Sprintf("Detected encoding: %s (confidence: %d%%)", result.Charset, result.Confidence))
+			encodingLabel.SetText(fmt.Sprintf("检测到的编码: %s (置信度: %d%%)", result.Charset, result.Confidence))
 
 			converted, err := decodeToUTF8(data, detectedCharset)
 			if err != nil {
-				dialog.ShowError(fmt.Errorf("conversion failed: %w", err), w)
+				dialog.ShowError(fmt.Errorf("转码失败: %w", err), w)
 				return
 			}
 			utf8Data = converted
 
 			preview := string(utf8Data)
 			if len(preview) > 500 {
-				preview = preview[:500] + "\n... (truncated)"
+				preview = preview[:500] + "\n... (已截断)"
 			}
 			previewLabel.SetText(preview)
 
@@ -87,7 +93,7 @@ func main() {
 		fd.SetFilter(storage.NewExtensionFileFilter([]string{".txt", ".csv", ".log", ".md", ".json", ".xml", ".html", ".htm"}))
 		fd.Resize(fyne.NewSize(760, 540))
 		fd.Show()
-	})
+	}
 
 	saveBtn.OnTapped = func() {
 		if utf8Data == nil {
@@ -109,13 +115,15 @@ func main() {
 				return
 			}
 
-			dialog.ShowInformation("Done",
-				fmt.Sprintf("File saved as UTF-8.\nOriginal encoding: %s\nSize: %d bytes", detectedCharset, len(utf8Data)),
+			dialog.ShowInformation("完成",
+				fmt.Sprintf("文件已保存为 UTF-8\n原始编码: %s\n大小: %d 字节", detectedCharset, len(utf8Data)),
 				w,
 			)
 		}, w)
 
-		fd.SetFileName("output_utf8.txt")
+		ext := filepath.Ext(sourceFileName)
+		name := strings.TrimSuffix(sourceFileName, ext)
+		fd.SetFileName(name + "(utf8)" + ext)
 		fd.SetFilter(storage.NewExtensionFileFilter([]string{".txt"}))
 		fd.Show()
 	}
@@ -129,7 +137,7 @@ func main() {
 		fileLabel,
 		encodingLabel,
 		widget.NewSeparator(),
-		widget.NewLabel("Preview (UTF-8):"),
+		widget.NewLabel("预览 (UTF-8):"),
 		previewScroll,
 		widget.NewSeparator(),
 		saveBtn,
