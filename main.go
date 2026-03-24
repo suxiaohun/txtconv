@@ -139,12 +139,27 @@ func main() {
 	w.ShowAndRun()
 }
 
+var charsetAliases = map[string]string{
+	"GB-18030":    "gb18030",
+	"GB-2312":     "gbk",
+	"ISO-8859-1":  "windows-1252",
+	"ISO-8859-9":  "windows-1254",
+	"ISO-8859-15": "iso-8859-15",
+}
+
+func normalizeCharset(name string) string {
+	if mapped, ok := charsetAliases[name]; ok {
+		return mapped
+	}
+	return name
+}
+
 func decodeToUTF8(raw []byte, charset string) ([]byte, error) {
 	if charset == "UTF-8" {
 		return raw, nil
 	}
 
-	enc, err := htmlindex.Get(charset)
+	enc, err := htmlindex.Get(normalizeCharset(charset))
 	if err != nil {
 		return nil, fmt.Errorf("unsupported encoding %q: %w", charset, err)
 	}
